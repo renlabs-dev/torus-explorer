@@ -6,15 +6,23 @@ import { GlobalStyle } from './styles/global'
 import './index.css'; 
 
 const getApolloClient = () => {
-  const isTestnet = window.location.host.startsWith('test')
+  // Check for environment variable first (for self-hosted setups)
+  const customEndpoint = import.meta.env.VITE_GRAPHQL_ENDPOINT
+
+  if (customEndpoint) {
+    console.log('Using custom GraphQL endpoint:', customEndpoint)
+    return new ApolloClient({
+      uri: customEndpoint,
+      cache: new InMemoryCache(),
+    })
+  }
+
+  console.log('Using GraphQL endpoint:', uri)
   return new ApolloClient({
-    uri: isTestnet 
-      ? 'https://api.subquery.network/sq/torus-explorer/torus-test-net'
-      : 'https://index-api.onfinality.io/sq/TorusIndexer/torus-indexer',
+    uri,
     cache: new InMemoryCache(),
   })
 }
-console.log(window.location.host, 'LOC')
 
 const client = getApolloClient()
 
