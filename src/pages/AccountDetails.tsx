@@ -1,35 +1,17 @@
-import { gql, useQuery } from '@apollo/client'
-import {TerminalTabs, TerminalWindow} from '../components/TerminalWindow'
-import {formatTORUS, formatTORUSPrecise} from '../utils/utils.ts'
+import {TerminalWindow} from '../components/TerminalWindow'
+import {formatTORUSPrecise} from '../utils/utils.ts'
 import {useParams} from 'react-router-dom'
 import { TerminalLoading } from '../components/TerminalLoading.tsx'
 import styled from 'styled-components'
-import {AccountTransfers} from "./AccountTransfers.tsx";
-import {AccountExtrinsics} from "./AccountExtrinsics.tsx";
-import {AccountDelegations} from "./AccountDelegations.tsx";
 import {CopyButton} from "../components/CopyButton.tsx";
-import { Helmet } from 'react-helmet-async';
-
-const GET_ACCOUNT = gql`
-  query GetAccount($address: String!) {
-account(id: $address) {
-    id
-    balanceFree
-    balanceStaked
-    balanceTotal
-    updatedAt
-  }
-    
-  }
-`
+import {TransfersTable} from "../components/TransfersTable.tsx";
+import {ApiError, api, useApi} from "../api.ts";
 
 export const DetailRow = styled.div`
   display: flex;
   padding: 1px 0;
   border-bottom: 1px solid #0050a1;
 
-
-  
   &:last-child {
     border-bottom: none;
   }
@@ -48,80 +30,49 @@ export const DetailValue = styled.div.attrs({className: "overflow-x-auto whitesp
 
 export const AccountDetails = () => {
   const { address } = useParams()
-  const { loading, error, data } = useQuery(GET_ACCOUNT, {
-    variables: { address }
-  })
+  const { loading, error, data } = useApi(() => api.account(address!), [address])
 
   if (!address) {
     return <div>Error: No address provided</div>
   }
 
-  const accountData = data?.account;
-  const title = accountData ? `Account ${address.slice(0, 8)}... | Torus Explorer` : 'Account Details | Torus Explorer';
-  const description = accountData 
-    ? `Account ${address} with total balance of ${formatTORUS(accountData.balanceTotal)} TORUS`
-    : 'View account details on Torus Explorer';
+  // Genesis-only senders (e.g. CommuneBridge) have no balance record but do
+  // have transfers; render the table either way.
+  const notFound = error instanceof ApiError && error.status === 404
 
   return (
-      <>
-        <Helmet>
-          <title>{title}</title>
-          <meta name="description" content={description} />
-          <meta property="og:title" content={title} />
-          <meta property="og:description" content={description} />
-          <meta property="og:type" content="website" />
-          {accountData && (
+      <TerminalWindow title={`view_account`}>
+        {loading && <TerminalLoading />}
+        {error && !notFound && <div>Error: {error.message}</div>}
+        <DetailRow>
+          <DetailLabel>Address:</DetailLabel>
+          <DetailValue>{address} <CopyButton textToCopy={address}/></DetailValue>
+        </DetailRow>
+        {notFound && (
+            <DetailRow>
+              <DetailLabel>Balance:</DetailLabel>
+              <DetailValue>no balance record</DetailValue>
+            </DetailRow>
+        )}
+        {data && (
             <>
-              <meta property="og:url" content={window.location.href} />
-              <meta name="twitter:card" content="summary" />
-              <meta name="twitter:title" content={title} />
-              <meta name="twitter:description" content={description} />
+              <DetailRow>
+                <DetailLabel>Total Balance:</DetailLabel>
+                <DetailValue>{formatTORUSPrecise(Number(data.total))}</DetailValue>
+              </DetailRow>
+              <DetailRow>
+                <DetailLabel>Free Balance:</DetailLabel>
+                <DetailValue>{formatTORUSPrecise(Number(data.free))}</DetailValue>
+              </DetailRow>
+              <DetailRow>
+                <DetailLabel>Staked Balance:</DetailLabel>
+                <DetailValue>{formatTORUSPrecise(Number(data.staked))}</DetailValue>
+              </DetailRow>
             </>
-          )}
-        </Helmet>
-        <TerminalWindow title={`view_account`}>
-          {loading && <TerminalLoading />}
-          {error && <div>Error: {error.message}</div>}
-          {!loading && !data?.account && <div>Error: {address} not found.</div>}
-          {data?.account && (
-              <div>
-                <DetailRow>
-                  <DetailLabel>Address:</DetailLabel>
-                  <DetailValue>{data.account.id} <CopyButton textToCopy={data.account.id}/></DetailValue>
-                </DetailRow>
-                <DetailRow>
-                  <DetailLabel>Total Balance:</DetailLabel>
-                  <DetailValue>{formatTORUSPrecise(data.account.balanceTotal)}</DetailValue>
-                </DetailRow>
-                <DetailRow>
-                  <DetailLabel>Free Balance:</DetailLabel>
-                  <DetailValue>{formatTORUSPrecise(data.account.balanceFree)}</DetailValue>
-                </DetailRow>
-                <DetailRow>
-                  <DetailLabel>Staked Balance:</DetailLabel>
-                  <DetailValue>{formatTORUSPrecise(data.account.balanceStaked)}</DetailValue>
-                </DetailRow>
-              </div>
-          )}
-
-          <TerminalTabs
-              tabs={[
-                {
-                  label: 'Transfers',
-                  content: <AccountTransfers />
-                },
-                {
-                  label: 'Extrinsics',
-                  content: <AccountExtrinsics/>
-                },
-                {
-                  label: 'Delegations',
-                  content: <AccountDelegations/>
-                }
-              ]}
-          />
-
-        </TerminalWindow>
-      </>
+        )}
+        <div style={{paddingTop: '10px'}}>
+          <TransfersTable address={address} />
+        </div>
+      </TerminalWindow>
   )
 }

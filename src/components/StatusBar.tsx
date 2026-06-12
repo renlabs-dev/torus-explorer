@@ -1,8 +1,7 @@
 import {useEffect, useState} from 'react';
 import styled from 'styled-components';
 import {TerminalLoading} from "./TerminalLoading.tsx";
-import {gql, useQuery} from "@apollo/client";
-import {formatTORUS} from "../utils/utils.ts";
+import {api, Status} from "../api.ts";
 
 const StatusBarContainer = styled.div`
   position: fixed;
@@ -44,31 +43,25 @@ export interface DexScreenerResponse {
   }>;
 }
 
-const GET_SUPPLY = gql`
-  query GetSupply {
-    circSupply: chainInfo(id: "CircSupply") {
-      value
-    }
-    totalStake: chainInfo(id: "TotalStake") {
-      value
-    }
-  }
-`
-export let currentPrice = 0;
 export const StatusBar = () => {
-  const { loading, error, data } = useQuery(GET_SUPPLY);
+  const [status, setStatus] = useState<Status | null>(null);
   const [price, setPrice] = useState<string | null>(null);
   const [loadingPrice, setLoadingPrice] = useState(true);
   const [time, setTime] = useState(new Date().toLocaleTimeString('en-US', { timeZone: 'UTC' }));
+
+  useEffect(() => {
+    const fetchStatus = () => api.status().then(setStatus, () => setStatus(null));
+    fetchStatus();
+    const interval = setInterval(fetchStatus, 10_000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const fetchPrice = async () => {
       try {
         const response = await fetch('https://api.dexscreener.com/latest/dex/tokens/0x78EC15C5FD8EfC5e924e9EEBb9e549e29C785867');
         const data: DexScreenerResponse = await response.json();
-        const pairData = data.pairs[0];
-        setPrice(pairData.priceUsd);
-        currentPrice = parseFloat(pairData.priceUsd);
+        setPrice(data.pairs?.[0]?.priceUsd ?? null);
         setLoadingPrice(false);
       } catch (error) {
         console.error('Error fetching price:', error);
@@ -91,36 +84,29 @@ export const StatusBar = () => {
     return () => clearInterval(timeInterval);
   }, []);
 
-  // const formatUSD = (value: number) => {
-  //   return new Intl.NumberFormat('en-US', {
-  //     style: 'currency',
-  //     currency: 'USD',
-  //     minimumFractionDigits: 2,
-  //     maximumFractionDigits: 2,
-  //   }).format(value);
-  // };
-
-
+  const syncing = status && status.target_height - status.last_height > 10;
 
   return (
     <StatusBarContainer>
-      {!loading && !error && (
+      {status && (
           <StatusItem>
-            <span>Circulating:</span>
-            <span>{loading ? <TerminalLoading/> : <>♓︎{formatTORUS(parseInt(data.circSupply.value))}︎</>}</span>
+            <span>{syncing ? 'syncing' : 'block'}:</span>
+            <span>#{status.last_height.toLocaleString()}{syncing ? ` / ${status.target_height.toLocaleString()}` : ''}</span>
           </StatusItem>
       )}
-      <StatusItem>
-        {loadingPrice ? (
-          <span><TerminalLoading/></span>
-        ) : (
-          <span>${price}</span>
-        )}
-      </StatusItem>
+      {(loadingPrice || price) && (
+        <StatusItem>
+          {loadingPrice ? (
+            <span><TerminalLoading/></span>
+          ) : (
+            <span>${price}</span>
+          )}
+        </StatusItem>
+      )}
 
       <TimeStatusItem>
         {time}
       </TimeStatusItem>
     </StatusBarContainer>
   );
-}; 
+};

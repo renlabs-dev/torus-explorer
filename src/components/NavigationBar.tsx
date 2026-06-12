@@ -2,7 +2,6 @@ import styled from 'styled-components'
 import {NavLink, useLocation, useNavigate} from 'react-router-dom'
 import { useState, useEffect } from 'react';
 import {SearchBar} from "./SearchBar.tsx";
-import {formattedNumber} from "../utils/utils.ts";
 
 const SidebarContainer = styled.div`
     //height: 30px;
@@ -87,13 +86,8 @@ export const NavigationBar = () => {
     };
 
     const baseNavItems = [
-        { to: "/", label: "Home" },
-        { to: "/accounts", label: "Accounts" },
-        { to: "/agents", label: "Agents" },
         { to: "/transfers", label: "Transfers" },
-        { to: "/blocks", label: "Blocks" },
-        // { to: "/extrinsics", label: "Extrinsics" },
-        // { to: "/events", label: "Events" }
+        { to: "/accounts", label: "Accounts" },
     ];
 
     const navItems = determineShortcutKeys(baseNavItems);
@@ -150,17 +144,8 @@ export const NavigationBar = () => {
     const navigate = useNavigate();
 
     const onsearch = (search: string) => {
-        if (search.length === 48) {
+        if (search.length > 0) {
             navigate(`/account/${search}`)
-            return
-        } else if (search.includes('-') && !isNaN(parseInt(search.split('-')[0])) && !isNaN(parseInt(search.split('-')[1]))) {
-            const id = parseInt(search.split('-')[1])
-            const extrinsicid = `${parseInt(search.split('-')[0])}-${formattedNumber(id)}`
-            navigate(`/extrinsic/${extrinsicid}`)
-            return
-        } else if (!isNaN(parseInt(search)) || search.length === 66) {
-            navigate(`/block/${search}`)
-            return
         }
     }
 
@@ -180,7 +165,7 @@ export const NavigationBar = () => {
                 ))}
             </div>
             <div className={"w-full"}>
-                <SearchBar placeholder={'Enter address/block/extrinsic'} onSearch={onsearch}/>
+                <SearchBar placeholder={'Enter address'} onSearch={onsearch}/>
             </div>
         </SidebarContainer>
     );
