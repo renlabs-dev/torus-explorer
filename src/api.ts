@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const API_URL = (import.meta.env.VITE_INDEXER_API_URL ?? 'http://127.0.0.1:8080').replace(/\/$/, '')
+const API_URL = (import.meta.env.VITE_INDEXER_API_URL || window.location.origin).replace(/\/$/, '')
 
 export interface Transfer {
   block_height: number
